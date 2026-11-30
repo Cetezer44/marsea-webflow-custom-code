@@ -455,12 +455,215 @@
     });
   }
 
+  /* ---------- Accueil : section 5 en deux temps au scroll ----------
+     La section reste collée (sticky) le temps de ~80 % de hauteur d'écran. À mi-course, les trois
+     photos et le texte sortent en masque, puis trois photos de médecins (tirées au hasard parmi
+     ceux de la page L'équipe) et le second texte entrent en masque. Inverse en remontant.
+     Maquettes Figma 862:266 (état 1) et 862:397 (état 2). */
+  function initSection5Swap() {
+    var section = document.querySelector('.section_5_home');
+    var group = section && section.querySelector('.flex-elements-sec-5-home');
+    if (!section || !group) return;
+    var topText = group.querySelector('.text-top-sec-5');
+    var mainText = group.querySelector('.text-main-sec-5');
+    var cta = group.querySelector('a.cta');
+    var ctaText = cta && cta.querySelector('.text-cta');
+    if (!topText || !mainText || !cta || !ctaText) return;
+
+    /* Contenu du second état */
+    var SLIDE_2 = {
+      top: 'Une équipe experte, attentive et bienveillante.',
+      main: 'Chez Marsea, nos patients sont au cœur de toutes nos attentions.',
+      cta: 'L’équipe',
+      href: '/equipe'
+    };
+    var SLIDE_1 = {
+      top: topText.textContent, main: mainText.textContent,
+      cta: ctaText.textContent, href: cta.getAttribute('href')
+    };
+    /* Position (% de la section) et taille (rem) des photos de médecins sur desktop */
+    var DOC_POS = [
+      { left: 13.7, top: 35.3, w: 7.7, h: 10.5 },
+      { left: 67.1, top: 24, w: 7.7, h: 8.4 },
+      { left: 80.8, top: 58.1, w: 7.7, h: 9.8 }
+    ];
+    var DOCTORS_URL = '/equipe';
+    var PIN_SCROLL = 0.8;   /* durée du collage, en hauteurs d'écran */
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var DUR = reduced ? 1 : 700;
+    var EASE = 'cubic-bezier(0.77, 0, 0.175, 1)';
+    var SHOWN = 'inset(0 0 0 0)', OUT = 'inset(0 0 100% 0)', BEFORE_IN = 'inset(100% 0 0 0)';
+    var desktop = window.matchMedia('(min-width: 992px)');
+
+    /* Photos de l'état 1 : la 1re existe en deux versions (desktop / mobile portrait) */
+    var q = function (s) { return section.querySelector(s); };
+    var photoSlots = [[q('.img-1-sec-5'), q('.img-1-sec-5-sm')], [q('.img-2-sec-5')], [q('.img-3-sec-5')]]
+      .map(function (slot) { return slot.filter(Boolean); });
+    var photos = [].concat.apply([], photoSlots);
+    var textEls = [topText.parentNode, mainText, cta];
+
+    /* Photos de l'état 2, créées masquées */
+    var docs = DOC_POS.map(function () {
+      var d = document.createElement('div');
+      d.className = 'sec5-doc';
+      d.setAttribute('aria-hidden', 'true');
+      d.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;';
+      var img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover;';
+      d.appendChild(img);
+      section.appendChild(d);
+      return d;
+    });
+
+    function clip(el, value, animated) {
+      el.style.transition = animated ? 'clip-path ' + DUR + 'ms ' + EASE + ', -webkit-clip-path ' + DUR + 'ms ' + EASE : 'none';
+      el.style.webkitClipPath = value;
+      el.style.clipPath = value;
+    }
+    docs.forEach(function (d) { clip(d, BEFORE_IN, false); });
+
+    function layout() {
+      docs.forEach(function (d, i) {
+        if (desktop.matches) {
+          var p = DOC_POS[i];
+          d.style.display = '';
+          d.style.left = p.left + '%'; d.style.top = p.top + '%';
+          d.style.width = p.w + 'rem'; d.style.height = p.h + 'rem';
+          return;
+        }
+        /* Tablette / mobile : même emplacement que la photo de l'état 1 */
+        var ref = photoSlots[i].filter(function (el) { return el.offsetWidth > 0; })[0];
+        if (!ref) { d.style.display = 'none'; return; }
+        d.style.display = '';
+        d.style.left = ref.offsetLeft + 'px'; d.style.top = ref.offsetTop + 'px';
+        d.style.width = ref.offsetWidth + 'px'; d.style.height = ref.offsetHeight + 'px';
+      });
+    }
+
+    /* Collage : un conteneur plus haut que la section, la section en sticky centrée dedans */
+    var wrap = document.createElement('div');
+    wrap.className = 'sec5-pin';
+    section.parentNode.insertBefore(wrap, section);
+    wrap.appendChild(section);
+    var extra = 0, stickTop = 0;
+    function size() {
+      var h = section.offsetHeight, vh = window.innerHeight;
+      var pin = h <= vh * 1.3;   /* section trop haute pour l'écran : pas de collage */
+      extra = pin ? Math.round(vh * PIN_SCROLL) : 0;
+      stickTop = Math.round((vh - h) / 2);
+      section.style.position = pin ? 'sticky' : '';
+      section.style.top = pin ? stickTop + 'px' : '';
+      wrap.style.height = pin ? (h + extra) + 'px' : '';
+      layout();
+    }
+
+    /* Médecins : photos lues sur la page L'équipe, chargées à l'approche de la section */
+    var doctors = [], docsReady = false;
+    function loadDoctors() {
+      if (!window.fetch || !window.DOMParser) return;
+      fetch(DOCTORS_URL, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (html) {
+          var seen = {};
+          new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.doctor-img').forEach(function (img) {
+            var src = img.getAttribute('src');
+            if (!src || seen[src]) return;
+            seen[src] = true;
+            doctors.push({ src: src, srcset: img.getAttribute('srcset') || '' });
+          });
+          if (doctors.length < docs.length) return;
+          doctors.forEach(function (d) {   /* préchargement */
+            var pre = new Image();
+            if (d.srcset) { pre.sizes = '130px'; pre.srcset = d.srcset; }
+            pre.src = d.src;
+          });
+          docsReady = true;
+        })
+        .catch(function () {});
+    }
+    function pickDoctors() {
+      var pool = doctors.slice();
+      docs.forEach(function (d) {
+        var pick = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+        var img = d.firstChild;
+        if (pick.srcset) { img.sizes = '130px'; img.srcset = pick.srcset; } else { img.removeAttribute('srcset'); }
+        img.src = pick.src;
+      });
+    }
+
+    /* Bascule : sortie en masque, changement du contenu, entrée en masque */
+    var shown = 1, target = 1, busy = false;
+    function run() {
+      busy = true;
+      var to = target;
+      var swapPhotos = docsReady;
+      var outEls = textEls.concat(swapPhotos ? (to === 2 ? photos : docs) : []);
+      var inEls = textEls.concat(swapPhotos ? (to === 2 ? docs : photos) : []);
+      outEls.forEach(function (el) { clip(el, OUT, true); });
+      setTimeout(function () {
+        var slide = to === 2 ? SLIDE_2 : SLIDE_1;
+        topText.textContent = slide.top;
+        mainText.textContent = slide.main;
+        ctaText.textContent = slide.cta;
+        cta.setAttribute('href', slide.href);
+        if (swapPhotos && to === 2) pickDoctors();
+        layout();
+        inEls.forEach(function (el) { clip(el, BEFORE_IN, false); });
+        void section.offsetWidth;   /* force le recalcul avant la transition d'entrée */
+        inEls.forEach(function (el) { clip(el, SHOWN, true); });
+        setTimeout(function () {
+          shown = to;
+          busy = false;
+          if (target !== shown) run();
+        }, DUR);
+      }, DUR);
+    }
+    function go(n) {
+      target = n;
+      if (!busy && shown !== target) run();
+    }
+
+    var ticking = false;
+    function check() {
+      ticking = false;
+      var r = wrap.getBoundingClientRect();
+      var p = extra > 0
+        ? (stickTop - r.top) / extra
+        : (r.top + r.height / 2 < window.innerHeight * 0.4 ? 1 : 0);
+      if (p > 0.45) go(2);
+      else if (p < 0.3) go(1);
+    }
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(check);
+    }
+
+    size();
+    if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', function () { size(); onScroll(); });
+    if ('IntersectionObserver' in window) {
+      var near = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        near.disconnect();
+        loadDoctors();
+      }, { rootMargin: '150% 0px' });
+      near.observe(wrap);
+    } else {
+      loadDoctors();
+    }
+  }
+
   /* ---------- Accueil : flottement + aimantation des images (section 5) ---------- */
   function initMagneticImages() {
     var section = document.querySelector('.section_5_home');
     var imgEls = ['.img-1-sec-5', '.img-2-sec-5', '.img-3-sec-5']
       .map(function (s) { return document.querySelector(s); })
-      .filter(Boolean);
+      .filter(Boolean)
+      .concat(Array.prototype.slice.call(document.querySelectorAll('.sec5-doc')));
     if (!section || !imgEls.length || !window.matchMedia('(hover: hover)').matches) return;
     var config = [
       { parallax: 32, magnetRadius: 200, magnetStrength: 0.55 },
@@ -481,7 +684,7 @@
       var relX = (mouseX - rect.left) / (rect.width || window.innerWidth) - 0.5;
       var relY = (mouseY - rect.top) / (rect.height || window.innerHeight) - 0.5;
       imgEls.forEach(function (el, i) {
-        var cfg = config[i], s = state[i];
+        var cfg = config[i % config.length], s = state[i];
         var r = el.getBoundingClientRect();
         var dx = mouseX - (r.left + r.width / 2);
         var dy = mouseY - (r.top + r.height / 2);
@@ -767,7 +970,7 @@
 
   onReady(function () {
     [initLenis, initParallax, initMegaMenu, initHeaderStates, initAccordion,
-     initLoader, initFullscreenMenu, initPreocHoverImages, initMagneticImages,
+     initLoader, initFullscreenMenu, initPreocHoverImages, initSection5Swap, initMagneticImages,
      initSafariIllustration, initAboutAutoScroll, initTextReveal, initTarifsNav, initFadeIn]
       .forEach(safe);
 
