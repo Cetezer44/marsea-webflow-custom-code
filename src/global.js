@@ -548,15 +548,25 @@
     section.parentNode.insertBefore(wrap, section);
     wrap.appendChild(section);
     var extra = 0, stickTop = 0;
+    var header = document.querySelector('.nav_fixed');
     function size() {
+      layout();
       var h = section.offsetHeight, vh = window.innerHeight;
-      var pin = h <= vh * 1.3;   /* section trop haute pour l'écran : pas de collage */
+      var headerH = header ? header.offsetHeight : 0;
+      /* Zone occupée par le contenu (photos des deux états + texte) : c'est elle qu'on centre
+         sous le header, la section étant plus haute que l'écran. */
+      var minTop = Infinity, maxBottom = -Infinity;
+      photos.concat(docs, [group]).forEach(function (el) {
+        if (!el.offsetWidth) return;
+        minTop = Math.min(minTop, el.offsetTop);
+        maxBottom = Math.max(maxBottom, el.offsetTop + el.offsetHeight);
+      });
+      var pin = maxBottom - minTop <= vh - headerH;   /* contenu trop haut pour l'écran : pas de collage */
       extra = pin ? Math.round(vh * PIN_SCROLL) : 0;
-      stickTop = Math.round((vh - h) / 2);
+      stickTop = Math.round(headerH + (vh - headerH) / 2 - (minTop + maxBottom) / 2);
       section.style.position = pin ? 'sticky' : '';
       section.style.top = pin ? stickTop + 'px' : '';
       wrap.style.height = pin ? (h + extra) + 'px' : '';
-      layout();
     }
 
     /* Médecins : photos lues sur la page L'équipe, chargées à l'approche de la section */
