@@ -56,7 +56,7 @@ Les URLs pointent sur un **commit précis** : chaque version est figée et mise 
 ```html
 <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.19/dist/lenis.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/gh/Cetezer44/marsea-webflow-custom-code@97a216fdcf848b24c3ae8099a23c0a4728e4300b/dist/global.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/gh/Cetezer44/marsea-webflow-custom-code@d6eab8a98bfa36037a3f520d1a5ea07202d5c362/dist/global.min.js"></script>
 ```
 
 ### Page L'équipe → Head
