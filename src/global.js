@@ -611,6 +611,9 @@
       var swapPhotos = docsReady;
       var outEls = textEls.concat(swapPhotos ? (to === 2 ? photos : docs) : []);
       var inEls = textEls.concat(swapPhotos ? (to === 2 ? docs : photos) : []);
+      /* Départ explicite : sans clip-path de départ (valeur « none »), la sortie ne s'anime pas */
+      outEls.forEach(function (el) { clip(el, SHOWN, false); });
+      void section.offsetWidth;
       outEls.forEach(function (el) { clip(el, OUT, true); });
       setTimeout(function () {
         var slide = to === 2 ? SLIDE_2 : SLIDE_1;
