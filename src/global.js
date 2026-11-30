@@ -603,10 +603,28 @@
       });
     }
 
+    /* Scroll bloqué pendant la bascule, puis encore HOLD ms une fois le nouvel état affiché */
+    var HOLD = reduced ? 0 : 600;
+    var locked = false;
+    var block = function (e) { if (locked && e.cancelable) e.preventDefault(); };
+    window.addEventListener('wheel', block, { passive: false });
+    window.addEventListener('touchmove', block, { passive: false });
+    function lock() {
+      if (locked) return;
+      locked = true;
+      if (window.lenis) window.lenis.stop();
+    }
+    function unlock() {
+      if (!locked) return;
+      locked = false;
+      if (window.lenis) window.lenis.start();
+    }
+
     /* Bascule : sortie en masque, changement du contenu, entrée en masque */
     var shown = 1, target = 1, busy = false;
     function run() {
       busy = true;
+      if (pinned()) lock();
       var to = target;
       var swapPhotos = docsReady;
       var outEls = textEls.concat(swapPhotos ? (to === 2 ? photos : docs) : []);
@@ -629,9 +647,16 @@
         setTimeout(function () {
           shown = to;
           busy = false;
+          unlock();
           if (target !== shown) run();
-        }, DUR);
+        }, DUR + (locked ? HOLD : 0));
       }, DUR);
+    }
+    /* Vrai tant que la section est collée (on ne bloque pas le scroll si elle est déjà passée) */
+    function pinned() {
+      if (extra <= 0) return false;
+      var p = (stickTop - wrap.getBoundingClientRect().top) / extra;
+      return p >= 0 && p <= 1;
     }
     function go(n) {
       target = n;
