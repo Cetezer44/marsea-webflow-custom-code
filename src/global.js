@@ -327,9 +327,31 @@
     if (!window.Swiper) return;
     var containers = document.querySelectorAll('.swiper:not(.doctors-cms)');
     if (!containers.length) return;
-    var offsetBefore = location.pathname.indexOf('/preoccupations-cat/') === 0 ? 0 : 16;
+    var isPreoccupation = location.pathname.indexOf('/preoccupations-cat/') === 0;
+    var offsetBefore = isPreoccupation ? 0 : 16;
+    /* Pages préoccupations (desktop) : à l'arrivée, le slider est décalé de 22 % vers la droite
+       (maquette Figma 862:2). Au premier mouvement il vient se caler à gauche, puis boucle (862:155). */
+    var INTRO_SHIFT = 0.22;
+    var useIntro = isPreoccupation && window.matchMedia('(min-width: 992px)').matches;
 
     containers.forEach(function (container) {
+      var introDone = !useIntro;
+      function releaseIntro() {
+        if (introDone) return;
+        introDone = true;
+        container.style.transition = 'transform 900ms cubic-bezier(0.77, 0, 0.175, 1)';
+        container.style.transform = 'translateX(0)';
+        setTimeout(function () {
+          container.style.transition = '';
+          container.style.transform = '';
+        }, 950);
+      }
+      /* Le conteneur (overflow hidden) est déplacé en bloc : les slides de boucle
+         placées avant la première restent masquées, la zone de gauche est vide. */
+      if (useIntro) container.style.transform = 'translateX(' + (INTRO_SHIFT * 100) + '%)';
+      /* Décalé, le conteneur est rogné à droite par .slider-section : son ratio visible plafonne à 78 %. */
+      var visibleRatio = useIntro ? 0.9 * (1 - INTRO_SHIFT) : 0.9;
+
       var swiper = new window.Swiper(container, {
         loop: true,
         slidesPerView: 'auto',
@@ -341,6 +363,8 @@
         autoplay: { delay: 2000, disableOnInteraction: false, pauseOnMouseEnter: true },
         navigation: { nextEl: '.arrow-right', prevEl: '.arrow-left' },
         on: {
+          sliderFirstMove: releaseIntro,
+          slideChangeTransitionStart: releaseIntro,
           reachEnd: function () {
             var self = this;
             setTimeout(function () { self.slideTo(0, 600); }, 2000);
@@ -353,13 +377,13 @@
       var autoplayStarted = false;
       var observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.9 && !autoplayStarted) {
+          if (entry.isIntersecting && entry.intersectionRatio >= visibleRatio && !autoplayStarted) {
             autoplayStarted = true;
-            setTimeout(function () { swiper.autoplay.start(); }, 1000);
+            setTimeout(function () { releaseIntro(); swiper.autoplay.start(); }, 1000);
             observer.disconnect();
           }
         });
-      }, { threshold: 0.9 });
+      }, { threshold: visibleRatio });
       observer.observe(container);
 
       /* Pause au survol de l'overlay de slide */
